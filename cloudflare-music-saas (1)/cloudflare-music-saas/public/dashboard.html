@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dashboard — Sonora</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="dashboard">
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <a class="wordmark" href="/index.html" style="font-size:18px;">Sonora</a>
+        <span id="credits-pill" class="credits-pill">— credits</span>
+      </div>
+
+      <form id="generate-form">
+        <label>What should the song be about?</label>
+        <textarea id="description" required placeholder="An upbeat summer song about beach parties and good times"></textarea>
+        <label>Title (optional)</label>
+        <input id="title" placeholder="Summer Vibes" />
+        <label>Style tags (optional)</label>
+        <input id="tags" placeholder="pop, summer, upbeat" />
+        <p id="error" class="error-text" style="display:none;"></p>
+        <button class="btn primary" id="submit-btn" type="submit" style="width:100%; margin-top:18px;">Generate song</button>
+        <p id="out-of-credits" style="display:none; font-size:12px; color:var(--text-dim); margin-top:8px;">
+          Out of credits. <a href="/pricing.html" style="color:var(--gold);">Upgrade your plan</a>.
+        </p>
+      </form>
+    </div>
+
+    <div class="card">
+      <h2 style="font-family:var(--font-display); font-size:20px; margin-top:0;">Your songs</h2>
+      <div id="song-list">
+        <p style="color:var(--text-dim); font-size:14px;">Loading…</p>
+      </div>
+    </div>
+  </div>
+
+  <script src="/app.js"></script>
+  <script>
+    let creditsRemaining = 0;
+
+    function renderSongs(generations) {
+      const list = document.getElementById('song-list');
+      if (generations.length === 0) {
+        list.innerHTML = '<p style="color:var(--text-dim); font-size:14px;">Nothing yet — describe a song on the left to get started.</p>';
+        return;
+      }
+      list.innerHTML = generations.map((g) => `
+        <div class="song-row">
+          <div>
+            <div class="song-title">${escapeHtml(g.title || g.prompt.slice(0, 40))}</div>
+            <div class="song-status ${g.status}">${g.status}</div>
+          </div>
+          ${g.status === 'succeeded' && g.audio_url
+            ? `<audio controls src="${g.audio_url}" style="height:32px;"></audio>`
+            : `<span style="font-size:12px; color:var(--text-dim);">${g.status === 'failed' ? '—' : '~2 min'}</span>`}
+        </div>
+      `).join('');
+    }
+
+    function escapeHtml(str) {
+      const div = document.createElement('div');
+      div.textContent = str;
+      return div.innerHTML;
+    }
+
+    async function refresh() {
+      const data = await apiGet('/api/generate');
+      creditsRemaining = data.creditsRemaining ?? 0;
+      document.getElementById('credits-pill').textContent = `${creditsRemaining} credits`;
+      document.getElementById('submit-btn').disabled = creditsRemaining <= 0;
+      document.getElementById('out-of-credits').style.display = creditsRemaining <= 0 ? 'block' : 'none';
+      renderSongs(data.generations || []);
+    }
+
+    (async () => {
+      const session = await requireSession();
+      if (!session) return;
+      await refresh();
+      setInterval(refresh, 6000); // polls until webhook-updated songs flip to "succeeded"
+    })();
+
+    document.getElementById('generate-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const errorEl = document.getElementById('error');
+      errorEl.style.display = 'none';
+      const submitBtn = document.getElementById('submit-btn');
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Starting…';
+      try {
+        await apiPost('/api/generate', {
+          description: document.getElementById('description').value,
+          title: document.getElementById('title').value,
+          tags: document.getElementById('tags').value,
+        });
+        document.getElementById('description').value = '';
+        document.getElementById('title').value = '';
+        document.getElementById('tags').value = '';
+        await refresh();
+      } catch (err) {
+        errorEl.textContent = err.message;
+        errorEl.style.display = 'block';
+      } finally {
+        submitBtn.textContent = 'Generate song';
+        submitBtn.disabled = creditsRemaining <= 0;
+      }
+    });
+  </script>
+</body>
+</html>

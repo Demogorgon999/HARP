@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pricing — Sonora</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <nav class="nav container">
+    <a class="wordmark" href="/index.html">Sonora</a>
+  </nav>
+
+  <div class="container">
+    <h1 class="wordmark" style="font-size:36px; text-align:center;">Pricing</h1>
+    <div class="pricing-grid">
+      <div class="card">
+        <p class="plan-name">Free</p>
+        <p class="plan-price">$0<small> /mo</small></p>
+        <p style="color:var(--text-dim); font-size:14px;">3 songs/month, to try it out.</p>
+        <button class="btn primary" style="width:100%; margin-top:16px;" disabled>Included</button>
+      </div>
+      <div class="card">
+        <p class="plan-name">Creator</p>
+        <p class="plan-price">$12<small> /mo</small></p>
+        <p style="color:var(--text-dim); font-size:14px;">50 songs/month.</p>
+        <button class="btn primary upgrade-btn" data-tier="creator" style="width:100%; margin-top:16px;">Upgrade</button>
+      </div>
+      <div class="card">
+        <p class="plan-name">Pro</p>
+        <p class="plan-price">$39<small> /mo</small></p>
+        <p style="color:var(--text-dim); font-size:14px;">200 songs/month, priority queue.</p>
+        <button class="btn primary upgrade-btn" data-tier="pro" style="width:100%; margin-top:16px;">Upgrade</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/app.js"></script>
+  <script>
+    document.querySelectorAll('.upgrade-btn').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const session = await Auth.getSession().catch(() => null);
+        if (!session || !session.user) {
+          window.location.href = '/signup.html';
+          return;
+        }
+        btn.disabled = true;
+        btn.textContent = 'Loading…';
+        try {
+          const { url } = await apiPost('/api/checkout', { tierKey: btn.dataset.tier });
+          window.location.href = url;
+        } catch (err) {
+          alert(err.message);
+          btn.disabled = false;
+          btn.textContent = 'Upgrade';
+        }
+      });
+    });
+  </script>
+</body>
+</html>
